@@ -1,0 +1,13 @@
+code_compte,libelle_compte,type,categorie
+7121,Ventes de biens produits,Produit,Chiffre d'affaires
+7124,Ventes de services,Produit,Chiffre d'affaires
+6121,Achats de matières premières,Charge,Achats consommés
+6125,"Achats non stockés (eau, électricité)",Charge,Achats consommés
+6131,Locations et charges locatives,Charge,Charges externes
+6133,Entretien et réparations,Charge,Charges externes
+6142,Transports,Charge,Charges externes
+6144,Publicité,Charge,Charges externes
+6145,Frais postaux et télécommunications,Charge,Charges externes
+6171,Rémunérations du personnel,Charge,Charges de personnel
+6174,Charges sociales,Charge,Charges de personnel
+6193,Dotations aux amortissements,Charge,Amortissements

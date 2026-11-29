@@ -1,0 +1,338 @@
+"""
+P4 - Atlas Industrie : Budget contre Réalisé
+Application Streamlit de contrôle de gestion (données fictives).
+Lancement : streamlit run app.py
+"""
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+# ------------------------------------------------------------
+# 1) Réglages de la page
+# ------------------------------------------------------------
+st.set_page_config(page_title="Atlas Industrie - Budget vs Réalisé",
+                   page_icon="📊", layout="wide")
+
+# Un peu de CSS (le langage de mise en forme des pages web) pour
+# remonter les filtres et réduire les espaces dans la barre de gauche
+st.markdown("""
+<style>
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {
+    height: 2rem; padding-top: 0.25rem; padding-bottom: 0;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    padding-top: 0;
+}
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    gap: 0.5rem;
+}
+section[data-testid="stSidebar"] h2 {
+    padding-top: 0; padding-bottom: 0.25rem;
+}
+[data-testid="stMainBlockContainer"], .block-container {
+    padding-top: 2rem;
+}
+section[data-testid="stSidebar"] .stButton button {
+    min-height: 2rem; padding-top: 0.15rem; padding-bottom: 0.15rem;
+}
+</style>
+""", unsafe_allow_html=True)
+
+VERT, ROUGE, BLEU, GRIS = "#1a9850", "#d73027", "#2c7fb8", "#bdbdbd"
+
+
+def mad(x):
+    """Formate un montant en dirhams : 1234567 -> '1 234 567 MAD'."""
+    return f"{x:,.0f}".replace(",", " ") + " MAD"
+
+
+# Étiquettes d'axe à la française : 4 000 000 au lieu de 4,000,000
+AXE_FR = "replace(format(datum.value, ',.0f'), /,/g, ' ')"
+MOIS_FR = ("['janv.','févr.','mars','avr.','mai','juin','juil.','août',"
+           "'sept.','oct.','nov.','déc.'][month(datum.value)]")
+
+
+def millions(x):
+    """Formate en millions : 2620000 -> '2,62 M MAD'."""
+    return f"{x / 1e6:,.2f}".replace(".", ",") + " M MAD"
+
+
+# ------------------------------------------------------------
+# 2) Chargement des données (mis en cache : lu une seule fois)
+# ------------------------------------------------------------
+@st.cache_data
+def charger_donnees():
+    comptes = pd.read_csv("data/comptes.csv", dtype=str)
+    centres = pd.read_csv("data/centres.csv", dtype=str)
+    budget = pd.read_csv("data/budget.csv", dtype={"code_compte": str})
+    reel = pd.read_csv("data/reel.csv", dtype={"code_compte": str})
+
+    # On met budget et réalisé côte à côte dans une seule table
+    cles = ["mois", "code_centre", "code_compte"]
+    df = budget.rename(columns={"montant": "budget"}).merge(
+        reel.rename(columns={"montant": "reel"}), on=cles)
+    df = df.merge(comptes, on="code_compte").merge(centres, on="code_centre")
+    df["mois"] = pd.to_datetime(df["mois"])
+    df["annee"] = df["mois"].dt.year
+
+    # Impact sur le résultat : un produit en plus est favorable (+),
+    # une charge en plus est défavorable (-)
+    signe = df["type"].map({"Produit": 1, "Charge": -1})
+    df["impact"] = (df["reel"] - df["budget"]) * signe
+    return df
+
+
+df = charger_donnees()
+
+# ------------------------------------------------------------
+# 3) Filtres (barre latérale)
+# ------------------------------------------------------------
+st.sidebar.header("Filtres")
+annees = sorted(df["annee"].unique(), reverse=True)
+annee = st.sidebar.selectbox("Année", annees)
+
+liste_centres = sorted(df["libelle_centre"].unique())
+mois_noms = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
+             "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+# Au premier lancement, tous les boutons sont allumés.
+# st.session_state = la "mémoire" de l'application entre deux clics.
+if "centres" not in st.session_state:
+    st.session_state["centres"] = liste_centres
+if "mois" not in st.session_state:
+    st.session_state["mois"] = mois_noms
+
+
+def tout_choisir(cle, valeurs):
+    """Appelée par les boutons Tout / Aucun : remplit ou vide la sélection."""
+    st.session_state[cle] = valeurs
+
+
+def boutons_tout_aucun(cle, valeurs):
+    """Affiche les deux petits boutons sous un groupe de filtres."""
+    gauche, droite = st.sidebar.columns(2)
+    gauche.button("✓ Tout", key=f"tout_{cle}", on_click=tout_choisir,
+                  args=(cle, valeurs), width="stretch")
+    droite.button("✕ Aucun", key=f"aucun_{cle}", on_click=tout_choisir,
+                  args=(cle, []), width="stretch")
+
+
+# Boutons : un clic allume ou éteint un centre de coût
+centres_choisis = st.sidebar.pills("Centres de coût", liste_centres,
+                                   selection_mode="multi", key="centres")
+boutons_tout_aucun("centres", liste_centres)
+
+# Boutons des mois : un clic allume ou éteint un mois
+mois_choisis = st.sidebar.pills("Mois", mois_noms,
+                                selection_mode="multi", key="mois")
+boutons_tout_aucun("mois", mois_noms)
+# On garde l'ordre du calendrier et on transforme en numéros (janv. = 1)
+mois_choisis = [m for m in mois_noms if m in mois_choisis]
+numeros_mois = [mois_noms.index(m) + 1 for m in mois_choisis]
+
+st.sidebar.caption("Données fictives générées pour la démonstration.")
+
+# Comme dans Power BI : aucun bouton allumé = on affiche tout.
+# Ainsi la page garde la même taille et ne remonte pas en haut.
+if not centres_choisis:
+    centres_choisis = liste_centres
+if not mois_choisis:
+    mois_choisis = mois_noms
+    numeros_mois = list(range(1, 13))
+
+filtre = (
+    (df["annee"] == annee)
+    & (df["libelle_centre"].isin(centres_choisis))
+    & (df["mois"].dt.month.isin(numeros_mois))
+)
+d = df[filtre]
+
+if d.empty:
+    st.warning("Aucune donnée pour ces filtres. Allumez au moins un centre et un mois.")
+    st.stop()
+
+# ------------------------------------------------------------
+# 4) Titre et indicateurs clés (KPI)
+# ------------------------------------------------------------
+st.title("📊 Atlas Industrie : budget contre réalisé")
+periode = "année entière" if len(mois_choisis) == 12 else ", ".join(mois_choisis)
+st.caption(f"Période : {periode} {annee} "
+           f"· Centres : {', '.join(centres_choisis)}")
+
+
+def total(type_, colonne):
+    return d.loc[d["type"] == type_, colonne].sum()
+
+
+ca_b, ca_r = total("Produit", "budget"), total("Produit", "reel")
+ch_b, ch_r = total("Charge", "budget"), total("Charge", "reel")
+res_b, res_r = ca_b - ch_b, ca_r - ch_r
+
+
+def pct(reel, budget):
+    return f"{(reel - budget) / budget:+.1%}".replace(".", ",") if budget else "-"
+
+
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Chiffre d'affaires réalisé", millions(ca_r),
+          f"{pct(ca_r, ca_b)} vs budget")
+k2.metric("Charges réalisées", millions(ch_r),
+          f"{pct(ch_r, ch_b)} vs budget", delta_color="inverse")
+k3.metric("Résultat réalisé", millions(res_r),
+          f"{pct(res_r, res_b)} vs budget")
+marge_r = res_r / ca_r if ca_r else 0
+marge_b = res_b / ca_b if ca_b else 0
+k4.metric("Taux de marge", f"{marge_r:.1%}".replace(".", ","),
+          f"{(marge_r - marge_b) * 100:+.1f} pts vs budget ({marge_b:.1%})".replace(".", ","))
+
+st.divider()
+
+# ------------------------------------------------------------
+# 5) Pont du résultat : du résultat budgété au résultat réalisé
+# ------------------------------------------------------------
+st.subheader("D'où vient l'écart de résultat ?")
+st.caption("Chaque barre montre ce qu'une catégorie a ajouté (vert) "
+           "ou retiré (rouge) au résultat prévu.")
+
+# Ordre du compte de produits et charges (CPC), toujours le même
+ORDRE_CPC = ["Chiffre d'affaires", "Achats consommés", "Charges externes",
+             "Charges de personnel", "Amortissements"]
+par_cat = (d.groupby("categorie")["impact"].sum()
+           .reindex(ORDRE_CPC, fill_value=0))
+
+etapes = [("Résultat budgété", 0, res_b, "total")]
+cumul = res_b
+for cat, val in par_cat.items():
+    etapes.append((cat, cumul, cumul + val, "hausse" if val >= 0 else "baisse"))
+    cumul += val
+etapes.append(("Résultat réalisé", 0, res_r, "total"))
+
+pont = pd.DataFrame(etapes, columns=["etape", "debut", "fin", "sens"])
+pont["ordre"] = range(len(pont))
+pont["montant"] = (pont["fin"] - pont["debut"]).apply(mad)
+
+# On "zoome" l'axe vertical pour bien voir les petites barres d'écart
+valeurs = pd.concat([pont.loc[pont["sens"] != "total", "debut"], pont["fin"]])
+bas, haut = valeurs.min() * 0.85, valeurs.max() * 1.05
+
+graph_pont = alt.Chart(pont).mark_bar(size=45, clip=True).encode(
+    x=alt.X("etape:N", sort=alt.SortField("ordre"), title=None,
+            axis=alt.Axis(labelAngle=0, labelLimit=140)),
+    y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut]),
+            axis=alt.Axis(labelExpr=AXE_FR)),
+    y2="fin:Q",
+    color=alt.Color("sens:N", legend=None,
+                    scale=alt.Scale(domain=["total", "hausse", "baisse"],
+                                    range=[BLEU, VERT, ROUGE])),
+    tooltip=[alt.Tooltip("etape:N", title="Étape"),
+             alt.Tooltip("montant:N", title="Montant")],
+)
+
+# Le montant écrit au-dessus de chaque barre (en milliers de MAD)
+pont["haut_barre"] = pont[["debut", "fin"]].max(axis=1)
+pont["etiquette"] = [
+    f"{v / 1000:,.0f} k".replace(",", " ") if s == "total"
+    else f"{v / 1000:+,.0f} k".replace(",", " ")
+    for v, s in zip(pont["fin"] - pont["debut"], pont["sens"])
+]
+textes = alt.Chart(pont).mark_text(dy=-10, fontWeight="bold").encode(
+    x=alt.X("etape:N", sort=alt.SortField("ordre")),
+    y="haut_barre:Q",
+    text="etiquette:N",
+)
+st.altair_chart((graph_pont + textes).properties(height=380), width="stretch")
+
+# ------------------------------------------------------------
+# 6) Évolution mensuelle du résultat
+# ------------------------------------------------------------
+st.subheader("Résultat mensuel : budget contre réalisé")
+
+d_mois = d.assign(
+    b=d["budget"] * d["type"].map({"Produit": 1, "Charge": -1}),
+    r=d["reel"] * d["type"].map({"Produit": 1, "Charge": -1}),
+).groupby("mois")[["b", "r"]].sum().reset_index()
+d_mois = d_mois.rename(columns={"b": "Budget", "r": "Réalisé"})
+long = d_mois.melt("mois", var_name="serie", value_name="resultat")
+
+graph_mois = alt.Chart(long).mark_line(point=True, strokeWidth=3).encode(
+    x=alt.X("mois:T", title=None,
+            axis=alt.Axis(labelExpr=MOIS_FR, tickCount="month")),
+    y=alt.Y("resultat:Q", title="Résultat (MAD)", axis=alt.Axis(labelExpr=AXE_FR)),
+    color=alt.Color("serie:N", title=None,
+                    scale=alt.Scale(domain=["Budget", "Réalisé"],
+                                    range=[GRIS, BLEU])),
+    strokeDash=alt.condition(alt.datum.serie == "Budget",
+                             alt.value([6, 4]), alt.value([0])),
+    tooltip=[alt.Tooltip("mois:T", title="Mois", format="%m/%Y"),
+             alt.Tooltip("serie:N", title="Série"),
+             alt.Tooltip("resultat:Q", title="Résultat", format=",.0f")],
+).properties(height=340)
+st.altair_chart(graph_mois, width="stretch")
+
+# ------------------------------------------------------------
+# 7) Tableau détaillé par compte
+# ------------------------------------------------------------
+st.subheader("Détail par compte")
+st.caption("Trié de l'écart le plus défavorable au plus favorable. "
+           "Un écart est jugé significatif au-delà de 1 % du budget ou de 50 000 MAD.")
+
+detail = (d.groupby(["code_compte", "libelle_compte", "type"])
+          [["budget", "reel", "impact"]].sum().reset_index()
+          .sort_values("impact"))
+detail["ecart_pct"] = (detail["reel"] - detail["budget"]) / detail["budget"]
+
+# Seuils de signification : un écart est analysé s'il dépasse
+# 1 % du budget OU 50 000 MAD (un petit % sur un gros compte compte aussi)
+SEUIL_PCT = 0.01
+SEUIL_MAD = 50_000
+
+
+def statut(impact, ecart_pct):
+    if abs(ecart_pct) < SEUIL_PCT and abs(impact) < SEUIL_MAD:
+        return "⚪ Non significatif"
+    return "🟢 Favorable" if impact >= 0 else "🔴 Défavorable"
+
+
+def format_pct(x):
+    texte = f"{x:+.1%}".replace(".", ",")
+    return "0,0%" if texte in ("+0,0%", "-0,0%") else texte
+
+
+tableau = pd.DataFrame({
+    "Compte": detail["code_compte"] + " - " + detail["libelle_compte"],
+    "Type": detail["type"],
+    "Budget": detail["budget"].apply(mad),
+    "Réalisé": detail["reel"].apply(mad),
+    "Écart %": detail["ecart_pct"].map(format_pct),
+    "Impact sur le résultat": detail["impact"].apply(mad),
+    "Statut": [statut(i, p) for i, p in zip(detail["impact"], detail["ecart_pct"])],
+})
+# Hauteur calculée pour afficher toutes les lignes, sans barre de défilement
+st.dataframe(tableau, hide_index=True, width="stretch",
+             height=(len(tableau) + 1) * 35 + 3)
+
+# ------------------------------------------------------------
+# 8) Zoom sur un compte
+# ------------------------------------------------------------
+st.subheader("Zoom sur un compte")
+choix = st.selectbox("Choisissez un compte", tableau["Compte"])
+code = choix.split(" - ")[0]
+
+z = (d[d["code_compte"] == code].groupby("mois")[["budget", "reel"]]
+     .sum().reset_index().rename(columns={"budget": "Budget", "reel": "Réalisé"}))
+z_long = z.melt("mois", var_name="serie", value_name="montant")
+z_long["mois_nom"] = z_long["mois"].dt.month.map(lambda m: mois_noms[m - 1])
+
+graph_zoom = alt.Chart(z_long).mark_bar().encode(
+    x=alt.X("mois_nom:N", title=None, sort=mois_noms, axis=alt.Axis(labelAngle=0)),
+    xOffset="serie:N",
+    y=alt.Y("montant:Q", title="MAD", axis=alt.Axis(labelExpr=AXE_FR)),
+    color=alt.Color("serie:N", title=None,
+                    scale=alt.Scale(domain=["Budget", "Réalisé"],
+                                    range=[GRIS, BLEU])),
+    tooltip=[alt.Tooltip("serie:N", title="Série"),
+             alt.Tooltip("montant:Q", title="Montant", format=",.0f")],
+).properties(height=300)
+st.altair_chart(graph_zoom, width="stretch")
+
+st.caption("Projet 4 · Hamza BENJJI · Données fictives")
