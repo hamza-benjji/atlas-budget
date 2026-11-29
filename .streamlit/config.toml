@@ -1,5 +1,12 @@
 [theme]
+# Couleur des boutons, filtres et éléments actifs
 primaryColor = "#2c7fb8"
+# Arrière-plan de la page : bleu-gris très clair, reposant pour les yeux
+backgroundColor = "#f3f6fa"
+# Fond des listes, cadres et zones secondaires (un peu plus foncé)
+secondaryBackgroundColor = "#e4ecf5"
+# Couleur du texte : bleu nuit, plus doux que le noir pur
+textColor = "#1f2d3d"
 
 [client]
 toolbarMode = "minimal"
