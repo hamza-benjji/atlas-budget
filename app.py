@@ -196,6 +196,9 @@ RAPPEL = badges(f"📅 {annee}", f"🗓️ {periode_courte}", f"🏭 {centres_co
 # Deux lignes séparées, en rectangles bien visibles : la période, puis les centres
 st.markdown(badges(f"<b>Période :</b> {periode} {annee}"), unsafe_allow_html=True)
 st.markdown(badges(f"<b>Centres :</b> {', '.join(centres_choisis)}"), unsafe_allow_html=True)
+# Guide pour les visiteurs (le zoom à deux doigts est bloqué sur téléphone)
+st.caption("💡 Astuce : touchez ou survolez un graphique, puis l'icône ⛶ "
+           "en haut à droite pour l'afficher en plein écran.")
 
 
 def total(type_, colonne):
