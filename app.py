@@ -242,12 +242,17 @@ mini, maxi = valeurs.min(), valeurs.max()
 marge = (maxi - mini) * 0.15 or abs(maxi) * 0.1 or 1
 bas, haut = mini - marge, maxi + marge  # marges en haut et en bas, même si le résultat est négatif
 
-graph_pont = alt.Chart(pont).mark_bar(clip=True).encode(
+# Les barres « Budget » et « Réalisé » partent du bas du graphique (et non de 0) :
+# ainsi aucune barre ne sort du cadre, même quand le résultat est négatif
+pont.loc[pont["sens"] == "total", "debut"] = bas
+
+graph_pont = alt.Chart(pont).mark_bar().encode(
     x=alt.X("nom:N", sort=alt.SortField("ordre"), title=None,
             # Étiquettes inclinées : elles ne se chevauchent plus sur téléphone
             axis=alt.Axis(labelAngle=-35, labelAlign="right", labelOverlap=False)),
-    y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut]),
-            axis=alt.Axis(labelExpr=AXE_FR)),
+    y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut], nice=False),
+            # minExtent : place réservée aux nombres de l'axe (ex. −14 000 000)
+            axis=alt.Axis(labelExpr=AXE_FR, minExtent=90, labelLimit=120)),
     y2="fin:Q",
     color=alt.Color("sens:N", legend=None,
                     scale=alt.Scale(domain=["total", "hausse", "baisse"],
@@ -259,9 +264,9 @@ graph_pont = alt.Chart(pont).mark_bar(clip=True).encode(
 # Le montant écrit au-dessus de chaque barre (en milliers de MAD)
 pont["haut_barre"] = pont[["debut", "fin"]].max(axis=1)
 pont["etiquette"] = [
-    f"{v / 1000:,.0f} k".replace(",", " ") if s == "total"
-    else f"{v / 1000:+,.0f} k".replace(",", " ")
-    for v, s in zip(pont["fin"] - pont["debut"], pont["sens"])
+    f"{f / 1000:,.0f} k".replace(",", " ") if s == "total"   # total : sa valeur
+    else f"{(f - d) / 1000:+,.0f} k".replace(",", " ")       # écart : fin - début
+    for d, f, s in zip(pont["debut"], pont["fin"], pont["sens"])
 ]
 textes = alt.Chart(pont).mark_text(dy=-10, fontWeight="bold", fontSize=11).encode(
     x=alt.X("nom:N", sort=alt.SortField("ordre")),
