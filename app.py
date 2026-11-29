@@ -32,6 +32,13 @@ section[data-testid="stSidebar"] h2 {
 [data-testid="stMainBlockContainer"], .block-container {
     padding-top: 2rem;
 }
+/* Chiffres clés : taille qui s'adapte à la largeur de l'écran (téléphone) */
+[data-testid="stMetricValue"] {
+    font-size: clamp(1.3rem, 2.6vw, 2.25rem);
+}
+[data-testid="stMetricValue"] > div, [data-testid="stMetricDelta"] > div {
+    white-space: normal; overflow: visible;
+}
 section[data-testid="stSidebar"] .stButton button {
     min-height: 2rem; padding-top: 0.15rem; padding-bottom: 0.15rem;
 }
@@ -217,7 +224,10 @@ bas, haut = valeurs.min() * 0.85, valeurs.max() * 1.05
 
 graph_pont = alt.Chart(pont).mark_bar(size=45, clip=True).encode(
     x=alt.X("etape:N", sort=alt.SortField("ordre"), title=None,
-            axis=alt.Axis(labelAngle=0, labelLimit=140)),
+            # Étiquettes sur deux lignes ("Achats" / "consommés") pour
+            # qu'elles s'affichent toutes, même sur un petit écran
+            axis=alt.Axis(labelAngle=0, labelLimit=140, labelOverlap=False,
+                          labelExpr="split(datum.label, ' ')")),
     y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut]),
             axis=alt.Axis(labelExpr=AXE_FR)),
     y2="fin:Q",
