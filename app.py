@@ -216,6 +216,12 @@ for cat, val in par_cat.items():
 etapes.append(("Résultat réalisé", 0, res_r, "total"))
 
 pont = pd.DataFrame(etapes, columns=["etape", "debut", "fin", "sens"])
+# Noms courts sous les barres : lisibles même sur un téléphone
+NOMS_COURTS = {"Résultat budgété": "Budget", "Chiffre d'affaires": "CA",
+               "Achats consommés": "Achats", "Charges externes": "Ch. externes",
+               "Charges de personnel": "Personnel", "Amortissements": "Amort.",
+               "Résultat réalisé": "Réalisé"}
+pont["nom"] = pont["etape"].map(NOMS_COURTS)
 pont["ordre"] = range(len(pont))
 pont["montant"] = (pont["fin"] - pont["debut"]).apply(mad)
 
@@ -225,12 +231,9 @@ mini, maxi = valeurs.min(), valeurs.max()
 marge = (maxi - mini) * 0.15 or abs(maxi) * 0.1 or 1
 bas, haut = mini - marge, maxi + marge  # marges en haut et en bas, même si le résultat est négatif
 
-graph_pont = alt.Chart(pont).mark_bar(size=45, clip=True).encode(
-    x=alt.X("etape:N", sort=alt.SortField("ordre"), title=None,
-            # Étiquettes sur deux lignes ("Achats" / "consommés") pour
-            # qu'elles s'affichent toutes, même sur un petit écran
-            axis=alt.Axis(labelAngle=0, labelLimit=140, labelOverlap=False,
-                          labelExpr="split(datum.label, ' ')")),
+graph_pont = alt.Chart(pont).mark_bar(clip=True).encode(
+    x=alt.X("nom:N", sort=alt.SortField("ordre"), title=None,
+            axis=alt.Axis(labelAngle=0, labelOverlap=False)),
     y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut]),
             axis=alt.Axis(labelExpr=AXE_FR)),
     y2="fin:Q",
@@ -248,8 +251,8 @@ pont["etiquette"] = [
     else f"{v / 1000:+,.0f} k".replace(",", " ")
     for v, s in zip(pont["fin"] - pont["debut"], pont["sens"])
 ]
-textes = alt.Chart(pont).mark_text(dy=-10, fontWeight="bold").encode(
-    x=alt.X("etape:N", sort=alt.SortField("ordre")),
+textes = alt.Chart(pont).mark_text(dy=-10, fontWeight="bold", fontSize=11).encode(
+    x=alt.X("nom:N", sort=alt.SortField("ordre")),
     y="haut_barre:Q",
     text="etiquette:N",
 )
@@ -325,7 +328,9 @@ tableau = pd.DataFrame({
 })
 # Hauteur calculée pour afficher toutes les lignes, sans barre de défilement
 st.dataframe(tableau, hide_index=True, width="stretch",
-             height=(len(tableau) + 1) * 35 + 3)
+             height=(len(tableau) + 1) * 35 + 3,
+             # Colonne "Compte" moins large : le statut reste visible sur téléphone
+             column_config={"Compte": st.column_config.TextColumn(width="medium")})
 
 # ------------------------------------------------------------
 # 8) Zoom sur un compte
