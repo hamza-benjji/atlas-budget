@@ -253,6 +253,8 @@ d_mois = d.assign(
 ).groupby("mois")[["b", "r"]].sum().reset_index()
 d_mois = d_mois.rename(columns={"b": "Budget", "r": "Réalisé"})
 long = d_mois.melt("mois", var_name="serie", value_name="resultat")
+long["montant_txt"] = long["resultat"].apply(mad)  # texte de l'info-bulle
+long["mois_txt"] = long["mois"].apply(lambda m: f"{mois_noms[m.month - 1]} {m.year}")
 
 graph_mois = alt.Chart(long).mark_line(point=True, strokeWidth=3).encode(
     x=alt.X("mois:T", title=None,
@@ -263,9 +265,9 @@ graph_mois = alt.Chart(long).mark_line(point=True, strokeWidth=3).encode(
                                     range=[GRIS, BLEU])),
     strokeDash=alt.condition(alt.datum.serie == "Budget",
                              alt.value([6, 4]), alt.value([0])),
-    tooltip=[alt.Tooltip("mois:T", title="Mois", format="%m/%Y"),
+    tooltip=[alt.Tooltip("mois_txt:N", title="Mois"),
              alt.Tooltip("serie:N", title="Série"),
-             alt.Tooltip("resultat:Q", title="Résultat", format=",.0f")],
+             alt.Tooltip("montant_txt:N", title="Résultat")],
 ).properties(height=340)
 st.altair_chart(graph_mois, width="stretch")
 
@@ -322,6 +324,7 @@ z = (d[d["code_compte"] == code].groupby("mois")[["budget", "reel"]]
      .sum().reset_index().rename(columns={"budget": "Budget", "reel": "Réalisé"}))
 z_long = z.melt("mois", var_name="serie", value_name="montant")
 z_long["mois_nom"] = z_long["mois"].dt.month.map(lambda m: mois_noms[m - 1])
+z_long["montant_txt"] = z_long["montant"].apply(mad)
 
 graph_zoom = alt.Chart(z_long).mark_bar().encode(
     x=alt.X("mois_nom:N", title=None, sort=mois_noms, axis=alt.Axis(labelAngle=0)),
@@ -331,7 +334,8 @@ graph_zoom = alt.Chart(z_long).mark_bar().encode(
                     scale=alt.Scale(domain=["Budget", "Réalisé"],
                                     range=[GRIS, BLEU])),
     tooltip=[alt.Tooltip("serie:N", title="Série"),
-             alt.Tooltip("montant:Q", title="Montant", format=",.0f")],
+             alt.Tooltip("mois_nom:N", title="Mois"),
+             alt.Tooltip("montant_txt:N", title="Montant")],
 ).properties(height=300)
 st.altair_chart(graph_zoom, width="stretch")
 
