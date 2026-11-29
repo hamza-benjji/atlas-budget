@@ -220,7 +220,9 @@ pont["montant"] = (pont["fin"] - pont["debut"]).apply(mad)
 
 # On "zoome" l'axe vertical pour bien voir les petites barres d'écart
 valeurs = pd.concat([pont.loc[pont["sens"] != "total", "debut"], pont["fin"]])
-bas, haut = valeurs.min() * 0.85, valeurs.max() * 1.05
+mini, maxi = valeurs.min(), valeurs.max()
+marge = (maxi - mini) * 0.15 or abs(maxi) * 0.1 or 1
+bas, haut = mini - marge, maxi + marge  # marges en haut et en bas, même si le résultat est négatif
 
 graph_pont = alt.Chart(pont).mark_bar(size=45, clip=True).encode(
     x=alt.X("etape:N", sort=alt.SortField("ordre"), title=None,
