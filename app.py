@@ -171,8 +171,9 @@ if d.empty:
 # ------------------------------------------------------------
 st.title("📊 Atlas Industrie : budget contre réalisé")
 periode = "année entière" if len(mois_choisis) == 12 else ", ".join(mois_choisis)
-st.caption(f"Période : {periode} {annee} "
-           f"· Centres : {', '.join(centres_choisis)}")
+# Deux lignes séparées : la période, puis les centres
+st.caption(f"**Période :** {periode} {annee}")
+st.caption(f"**Centres :** {', '.join(centres_choisis)}")
 
 
 def total(type_, colonne):
