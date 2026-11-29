@@ -79,6 +79,14 @@ def charger_donnees():
     df = budget.rename(columns={"montant": "budget"}).merge(
         reel.rename(columns={"montant": "reel"}), on=cles)
     df = df.merge(comptes, on="code_compte").merge(centres, on="code_centre")
+    # Libellés courts des comptes, plus lisibles (surtout sur téléphone)
+    COURTS = {"7121": "Ventes de produits", "7124": "Ventes de services",
+              "6121": "Matières premières", "6125": "Eau et électricité",
+              "6131": "Locations", "6133": "Entretien et réparations",
+              "6142": "Transports", "6144": "Publicité",
+              "6145": "Poste et télécoms", "6171": "Salaires",
+              "6174": "Charges sociales", "6193": "Amortissements"}
+    df["libelle_court"] = df["code_compte"].map(COURTS).fillna(df["libelle_compte"])
     df["mois"] = pd.to_datetime(df["mois"])
     df["annee"] = df["mois"].dt.year
 
@@ -205,8 +213,10 @@ st.caption("Chaque barre montre ce qu'une catégorie a ajouté (vert) "
 # Ordre du compte de produits et charges (CPC), toujours le même
 ORDRE_CPC = ["Chiffre d'affaires", "Achats consommés", "Charges externes",
              "Charges de personnel", "Amortissements"]
-par_cat = (d.groupby("categorie")["impact"].sum()
-           .reindex(ORDRE_CPC, fill_value=0))
+par_cat = d.groupby("categorie")["impact"].sum()
+# On garde l'ordre du CPC, mais seulement les catégories présentes dans le filtre
+# (ex. : le centre Commercial n'a pas d'amortissements → pas de barre « +0 k »)
+par_cat = par_cat.reindex([c for c in ORDRE_CPC if c in par_cat.index])
 
 etapes = [("Résultat budgété", 0, res_b, "total")]
 cumul = res_b
@@ -297,7 +307,7 @@ st.subheader("Détail par compte")
 st.caption("Trié de l'écart le plus défavorable au plus favorable. "
            "Un écart est jugé significatif au-delà de 1 % du budget ou de 50 000 MAD.")
 
-detail = (d.groupby(["code_compte", "libelle_compte", "type"])
+detail = (d.groupby(["code_compte", "libelle_court", "type"])
           [["budget", "reel", "impact"]].sum().reset_index()
           .sort_values("impact"))
 detail["ecart_pct"] = (detail["reel"] - detail["budget"]) / detail["budget"]
@@ -321,7 +331,7 @@ def format_pct(x):
 
 # Colonnes les plus importantes à gauche : sur téléphone, on les voit sans défiler
 tableau = pd.DataFrame({
-    "Compte": detail["code_compte"] + " - " + detail["libelle_compte"],
+    "Compte": detail["code_compte"] + " - " + detail["libelle_court"],
     "Statut": [statut(i, p) for i, p in zip(detail["impact"], detail["ecart_pct"])],
     "Impact sur le résultat": detail["impact"].apply(mad),
     "Écart %": detail["ecart_pct"].map(format_pct),
