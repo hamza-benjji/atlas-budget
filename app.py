@@ -181,7 +181,7 @@ def pct(reel, budget):
 
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Chiffre d'affaires réalisé", millions(ca_r),
+k1.metric("CA réalisé", millions(ca_r),
           f"{pct(ca_r, ca_b)} vs budget")
 k2.metric("Charges réalisées", millions(ch_r),
           f"{pct(ch_r, ch_b)} vs budget", delta_color="inverse")
@@ -190,7 +190,8 @@ k3.metric("Résultat réalisé", millions(res_r),
 marge_r = res_r / ca_r if ca_r else 0
 marge_b = res_b / ca_b if ca_b else 0
 k4.metric("Taux de marge", f"{marge_r:.1%}".replace(".", ","),
-          f"{(marge_r - marge_b) * 100:+.1f} pts vs budget ({marge_b:.1%})".replace(".", ","))
+          f"{(marge_r - marge_b) * 100:+.1f} pts vs budget".replace(".", ","),
+          help=f"Taux de marge budgété : {marge_b:.1%}".replace(".", ","))
 
 st.divider()
 
@@ -312,14 +313,15 @@ def format_pct(x):
     return "0,0%" if texte in ("+0,0%", "-0,0%") else texte
 
 
+# Colonnes les plus importantes à gauche : sur téléphone, on les voit sans défiler
 tableau = pd.DataFrame({
     "Compte": detail["code_compte"] + " - " + detail["libelle_compte"],
-    "Type": detail["type"],
+    "Statut": [statut(i, p) for i, p in zip(detail["impact"], detail["ecart_pct"])],
+    "Impact sur le résultat": detail["impact"].apply(mad),
+    "Écart %": detail["ecart_pct"].map(format_pct),
     "Budget": detail["budget"].apply(mad),
     "Réalisé": detail["reel"].apply(mad),
-    "Écart %": detail["ecart_pct"].map(format_pct),
-    "Impact sur le résultat": detail["impact"].apply(mad),
-    "Statut": [statut(i, p) for i, p in zip(detail["impact"], detail["ecart_pct"])],
+    "Type": detail["type"],
 })
 # Hauteur calculée pour afficher toutes les lignes, sans barre de défilement
 st.dataframe(tableau, hide_index=True, width="stretch",
