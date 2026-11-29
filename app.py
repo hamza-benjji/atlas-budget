@@ -272,10 +272,12 @@ d_mois = d_mois.rename(columns={"b": "Budget", "r": "Réalisé"})
 long = d_mois.melt("mois", var_name="serie", value_name="resultat")
 long["montant_txt"] = long["resultat"].apply(mad)  # texte de l'info-bulle
 long["mois_txt"] = long["mois"].apply(lambda m: f"{mois_noms[m.month - 1]} {m.year}")
+long["mois_nom"] = long["mois"].dt.month.map(lambda m: mois_noms[m - 1])
 
 graph_mois = alt.Chart(long).mark_line(point=True, strokeWidth=3).encode(
-    x=alt.X("mois:T", title=None,
-            axis=alt.Axis(labelExpr=MOIS_FR, tickCount="month")),
+    # Les 12 mois toujours affichés, inclinés pour tenir sur un téléphone
+    x=alt.X("mois_nom:N", title=None, sort=mois_noms,
+            axis=alt.Axis(labelAngle=-45, labelAlign="right", labelOverlap=False)),
     y=alt.Y("resultat:Q", title="Résultat (MAD)", axis=alt.Axis(labelExpr=AXE_FR)),
     color=alt.Color("serie:N", title=None,
                     scale=alt.Scale(domain=["Budget", "Réalisé"],
@@ -347,7 +349,8 @@ z_long["mois_nom"] = z_long["mois"].dt.month.map(lambda m: mois_noms[m - 1])
 z_long["montant_txt"] = z_long["montant"].apply(mad)
 
 graph_zoom = alt.Chart(z_long).mark_bar().encode(
-    x=alt.X("mois_nom:N", title=None, sort=mois_noms, axis=alt.Axis(labelAngle=0)),
+    x=alt.X("mois_nom:N", title=None, sort=mois_noms,
+            axis=alt.Axis(labelAngle=-45, labelAlign="right", labelOverlap=False)),
     xOffset="serie:N",
     y=alt.Y("montant:Q", title="MAD", axis=alt.Axis(labelExpr=AXE_FR)),
     color=alt.Color("serie:N", title=None,
