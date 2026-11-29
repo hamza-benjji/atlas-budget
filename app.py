@@ -180,10 +180,20 @@ else:
     periode_courte = ", ".join(mois_choisis)
 centres_courts = (f"{len(liste_centres)} centres" if len(centres_choisis) == len(liste_centres)
                   else ", ".join(centres_choisis))
-RAPPEL = f"*{annee} · {periode_courte} · {centres_courts}*"
-# Deux lignes séparées : la période, puis les centres
-st.caption(f"**Période :** {periode} {annee}")
-st.caption(f"**Centres :** {', '.join(centres_choisis)}")
+
+
+def badges(*textes):
+    """Petits rectangles colorés (HTML) pour rendre les filtres bien visibles."""
+    style = ("display:inline-block; background:#e7f1fb; color:#1f4e79; "
+             "border:1px solid #9cc3e6; border-radius:6px; padding:2px 10px; "
+             "margin:0 6px 6px 0; font-size:0.85rem;")
+    return "".join(f'<span style="{style}">{t}</span>' for t in textes)
+
+
+RAPPEL = badges(f"📅 {annee}", f"🗓️ {periode_courte}", f"🏭 {centres_courts}")
+# Deux lignes séparées, en rectangles bien visibles : la période, puis les centres
+st.markdown(badges(f"<b>Période :</b> {periode} {annee}"), unsafe_allow_html=True)
+st.markdown(badges(f"<b>Centres :</b> {', '.join(centres_choisis)}"), unsafe_allow_html=True)
 
 
 def total(type_, colonne):
@@ -218,7 +228,7 @@ st.divider()
 # 5) Pont du résultat : du résultat budgété au résultat réalisé
 # ------------------------------------------------------------
 st.subheader("D'où vient l'écart de résultat ?")
-st.caption(RAPPEL)
+st.markdown(RAPPEL, unsafe_allow_html=True)
 st.caption("Chaque barre montre ce qu'une catégorie a ajouté (vert) "
            "ou retiré (rouge) au résultat prévu.")
 
@@ -290,7 +300,7 @@ st.altair_chart((graph_pont + textes).properties(height=380), width="stretch")
 # 6) Évolution mensuelle du résultat
 # ------------------------------------------------------------
 st.subheader("Résultat mensuel : budget contre réalisé")
-st.caption(RAPPEL)
+st.markdown(RAPPEL, unsafe_allow_html=True)
 
 d_mois = d.assign(
     b=d["budget"] * d["type"].map({"Produit": 1, "Charge": -1}),
@@ -322,7 +332,7 @@ st.altair_chart(graph_mois, width="stretch")
 # 7) Tableau détaillé par compte
 # ------------------------------------------------------------
 st.subheader("Détail par compte")
-st.caption(RAPPEL)
+st.markdown(RAPPEL, unsafe_allow_html=True)
 st.caption("Trié de l'écart le plus défavorable au plus favorable. "
            "Un écart est jugé significatif au-delà de 1 % du budget ou de 50 000 MAD.")
 
@@ -368,7 +378,7 @@ st.dataframe(tableau, hide_index=True, width="stretch",
 # 8) Zoom sur un compte
 # ------------------------------------------------------------
 st.subheader("Zoom sur un compte")
-st.caption(RAPPEL)
+st.markdown(RAPPEL, unsafe_allow_html=True)
 choix = st.selectbox("Choisissez un compte", tableau["Compte"])
 code = choix.split(" - ")[0]
 
