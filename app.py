@@ -100,11 +100,14 @@ def charger_donnees():
 df = charger_donnees()
 
 # ------------------------------------------------------------
-# 3) Filtres (barre latérale)
+# 3) Titre, puis filtres dans un cadre repliable juste en dessous
 # ------------------------------------------------------------
-st.sidebar.header("Filtres")
+st.title("📊 Atlas Industrie : budget contre réalisé")
+
+# st.expander = un cadre qu'on déplie / replie d'un clic (menu accordéon)
+zone = st.expander("🔎 Filtres : année, centres de coût, mois", expanded=False)
 annees = sorted(df["annee"].unique(), reverse=True)
-annee = st.sidebar.selectbox("Année", annees)
+annee = zone.selectbox("Année", annees)
 
 liste_centres = sorted(df["libelle_centre"].unique())
 mois_noms = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
@@ -125,7 +128,7 @@ def tout_choisir(cle, valeurs):
 
 def boutons_tout_aucun(cle, valeurs):
     """Affiche les deux petits boutons sous un groupe de filtres."""
-    gauche, droite = st.sidebar.columns(2)
+    gauche, droite, _ = zone.columns([1, 1, 2])
     gauche.button("✓ Tout", key=f"tout_{cle}", on_click=tout_choisir,
                   args=(cle, valeurs), width="stretch")
     droite.button("✕ Aucun", key=f"aucun_{cle}", on_click=tout_choisir,
@@ -133,19 +136,19 @@ def boutons_tout_aucun(cle, valeurs):
 
 
 # Boutons : un clic allume ou éteint un centre de coût
-centres_choisis = st.sidebar.pills("Centres de coût", liste_centres,
+centres_choisis = zone.pills("Centres de coût", liste_centres,
                                    selection_mode="multi", key="centres")
 boutons_tout_aucun("centres", liste_centres)
 
 # Boutons des mois : un clic allume ou éteint un mois
-mois_choisis = st.sidebar.pills("Mois", mois_noms,
+mois_choisis = zone.pills("Mois", mois_noms,
                                 selection_mode="multi", key="mois")
 boutons_tout_aucun("mois", mois_noms)
 # On garde l'ordre du calendrier et on transforme en numéros (janv. = 1)
 mois_choisis = [m for m in mois_noms if m in mois_choisis]
 numeros_mois = [mois_noms.index(m) + 1 for m in mois_choisis]
 
-st.sidebar.caption("Données fictives générées pour la démonstration.")
+zone.caption("Données fictives générées pour la démonstration.")
 
 # Comme dans Power BI : aucun bouton allumé = on affiche tout.
 # Ainsi la page garde la même taille et ne remonte pas en haut.
@@ -167,9 +170,8 @@ if d.empty:
     st.stop()
 
 # ------------------------------------------------------------
-# 4) Titre et indicateurs clés (KPI)
+# 4) Rappel des filtres et indicateurs clés (KPI)
 # ------------------------------------------------------------
-st.title("📊 Atlas Industrie : budget contre réalisé")
 periode = "année entière" if len(mois_choisis) == 12 else ", ".join(mois_choisis)
 
 # Petit rappel des filtres, affiché sous le titre de chaque graphique
