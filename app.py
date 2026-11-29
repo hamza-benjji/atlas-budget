@@ -233,7 +233,8 @@ bas, haut = mini - marge, maxi + marge  # marges en haut et en bas, même si le 
 
 graph_pont = alt.Chart(pont).mark_bar(clip=True).encode(
     x=alt.X("nom:N", sort=alt.SortField("ordre"), title=None,
-            axis=alt.Axis(labelAngle=0, labelOverlap=False)),
+            # Étiquettes inclinées : elles ne se chevauchent plus sur téléphone
+            axis=alt.Axis(labelAngle=-35, labelAlign="right", labelOverlap=False)),
     y=alt.Y("debut:Q", title="MAD", scale=alt.Scale(domain=[bas, haut]),
             axis=alt.Axis(labelExpr=AXE_FR)),
     y2="fin:Q",
