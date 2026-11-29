@@ -171,6 +171,16 @@ if d.empty:
 # ------------------------------------------------------------
 st.title("📊 Atlas Industrie : budget contre réalisé")
 periode = "année entière" if len(mois_choisis) == 12 else ", ".join(mois_choisis)
+
+# Petit rappel des filtres, affiché sous le titre de chaque graphique
+# (utile sur téléphone et pour les captures d'écran d'un seul graphique)
+if numeros_mois == list(range(numeros_mois[0], numeros_mois[-1] + 1)) and len(numeros_mois) > 1:
+    periode_courte = f"{mois_choisis[0]} à {mois_choisis[-1]}"   # mois qui se suivent
+else:
+    periode_courte = ", ".join(mois_choisis)
+centres_courts = (f"{len(liste_centres)} centres" if len(centres_choisis) == len(liste_centres)
+                  else ", ".join(centres_choisis))
+RAPPEL = f"*{annee} · {periode_courte} · {centres_courts}*"
 # Deux lignes séparées : la période, puis les centres
 st.caption(f"**Période :** {periode} {annee}")
 st.caption(f"**Centres :** {', '.join(centres_choisis)}")
@@ -208,6 +218,7 @@ st.divider()
 # 5) Pont du résultat : du résultat budgété au résultat réalisé
 # ------------------------------------------------------------
 st.subheader("D'où vient l'écart de résultat ?")
+st.caption(RAPPEL)
 st.caption("Chaque barre montre ce qu'une catégorie a ajouté (vert) "
            "ou retiré (rouge) au résultat prévu.")
 
@@ -279,6 +290,7 @@ st.altair_chart((graph_pont + textes).properties(height=380), width="stretch")
 # 6) Évolution mensuelle du résultat
 # ------------------------------------------------------------
 st.subheader("Résultat mensuel : budget contre réalisé")
+st.caption(RAPPEL)
 
 d_mois = d.assign(
     b=d["budget"] * d["type"].map({"Produit": 1, "Charge": -1}),
@@ -310,6 +322,7 @@ st.altair_chart(graph_mois, width="stretch")
 # 7) Tableau détaillé par compte
 # ------------------------------------------------------------
 st.subheader("Détail par compte")
+st.caption(RAPPEL)
 st.caption("Trié de l'écart le plus défavorable au plus favorable. "
            "Un écart est jugé significatif au-delà de 1 % du budget ou de 50 000 MAD.")
 
@@ -355,6 +368,7 @@ st.dataframe(tableau, hide_index=True, width="stretch",
 # 8) Zoom sur un compte
 # ------------------------------------------------------------
 st.subheader("Zoom sur un compte")
+st.caption(RAPPEL)
 choix = st.selectbox("Choisissez un compte", tableau["Compte"])
 code = choix.split(" - ")[0]
 
